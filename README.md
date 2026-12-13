@@ -11,31 +11,34 @@ Entry for make.fun's **64-Maze Blitz: Fastest Python Solver Wins**
 `/input/<id>.in` and writes one line per maze to `/output/<id>.out`: the
 fewest 4-directional steps from `S` to `E`, or `-1` when unreachable.
 
-## Algorithm
+## Algorithm (v2)
 
-Bidirectional BFS over a flat grid padded with walls, so every neighbour
-index is valid with no bounds checks. The two frontiers expand level by
-level, always the side whose current level is smaller, so the first meeting
-point lies on a shortest path. Distances live in two plain `int` lists
-(`0` = unvisited, value = steps + 1). No dicts, sets, or coordinate tuples
-on the hot path.
+Bidirectional BFS where each grid is one Python bigint bitmask (one bit per
+cell; the newline after each row is the wall bit that stops rows wrapping).
+A whole BFS level is four shifts and masks in C, always expanding the
+smaller frontier; the first level whose new cells touch the other side's
+visited set gives the exact distance from the two levels. Corridor mazes
+(tiny frontier, thousands of levels — serpentines, perfect mazes) are
+detected after 64 levels and handed to a cell-by-cell bidirectional BFS
+with one signed distance list, which is faster there.
 
-## Local verification (median of 3 runs, this VM)
+## Local verification (median of 5 runs, this VM, startup included)
 
-| Test | Cells | Time |
+| Test | v1 | v2 |
 | --- | --- | --- |
-| ex1-brief (public example) | 29 | 0.076 s |
-| ex2-edges (15 edge mazes) | 709 | 0.053 s |
-| p1-practice (40 mazes) | 212,393 | 0.112 s |
-| stress: 17 × 120×120 random walls | 244,800 | 0.106 s |
-| stress: 37 dense-wall mazes | 245,348 | 0.059 s |
-| stress: strips 2×120 / 120×2 | 15,360 | 0.054 s |
-| stress: 120×120 serpentine / open | 14,400 | 0.052 s / 0.048 s |
+| p1-practice (40 mazes, 212k cells) | 73.9 ms | 48.6 ms |
+| stress: 17 × 120×120 random walls (245k cells) | 74.3 ms | 46.2 ms |
+| 64 mazes 30–60 random walls | 51.7 ms | 41.0 ms |
+| 19 open grids 81–120 | 66.7 ms | 44.5 ms |
+| 25 serpentine corridors | 72.2 ms | 63.7 ms |
+| 12 braided perfect mazes 119×119 | 59.8 ms | 51.6 ms |
+| total, 13 batches (3 public + 10 stress) | 702.5 ms | 580.9 ms |
 
-All 3 public examples match their references exactly. Answers also match
-a plain reference BFS on 300 random small mazes plus every stress batch
-above. Every test is far inside the 0.75 s per-test cap; on the practice
-test this solver is ~17% faster than a plain-BFS variant of the same code.
+All 3 public examples match their references exactly. Answers also match a
+plain reference BFS on 1,920 random mazes, serpentine corridors up to
+7,140 steps, strips, an unreachable pocket, and every stress batch above
+(v2 output byte-identical to v1 on all of them). Every test is far inside
+the 0.75 s per-test cap.
 
 ## Run locally
 
